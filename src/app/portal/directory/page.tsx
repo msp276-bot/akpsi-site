@@ -183,10 +183,13 @@ function Directory() {
         </select>
       </div>
 
-      {/* Grid */}
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {results.map((m) => {
+      {/* Grid: current brothers (incl. abroad), then inactives in their own section */}
+      {(() => {
+        const current = results.filter((m) => m.status !== "inactive");
+        const inactives = results.filter((m) => m.status === "inactive");
+        const renderCard = (m: Member) => {
           const o = overridesFor(m);
+          const inactive = m.status === "inactive";
           return (
             <div
               key={m.id}
@@ -200,7 +203,9 @@ function Directory() {
                   setSelected(m);
                 }
               }}
-              className="flex cursor-pointer items-center gap-4 rounded-xl border border-line bg-white p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md"
+              className={`flex cursor-pointer items-center gap-4 rounded-xl border border-line p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${
+                inactive ? "bg-slate-50 opacity-75 hover:opacity-100" : "bg-white"
+              }`}
             >
               <LinkedInPhoto href={o.linkedin} name={m.name}>
               {o.photo ? (
@@ -213,7 +218,7 @@ function Directory() {
                     objectPosition: m.photoPosition ?? undefined,
                     transform: m.photoScale ? `scale(${m.photoScale})` : undefined,
                   }}
-                  className="h-14 w-14 shrink-0 rounded-full object-cover"
+                  className={`h-14 w-14 shrink-0 rounded-full object-cover ${inactive ? "grayscale" : ""}`}
                 />
               ) : (
                 <div className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-scarlet text-sm font-bold text-white">
@@ -224,32 +229,51 @@ function Directory() {
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h3 className="truncate font-semibold text-ink">{m.name}</h3>
-                  {m.status && (
+                  {m.status === "abroad" && (
                     <span
-                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                        m.status === "abroad"
-                          ? "bg-sky-100 text-sky-700"
-                          : "bg-slate-200 text-slate-600"
-                      }`}
+                      className="shrink-0 rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-700"
                     >
-                      {m.status === "abroad" ? "Abroad" : "Inactive"}
+                      Abroad
                     </span>
                   )}
                 </div>
-                <p className="truncate text-xs text-blue">{m.position}</p>
+                <p className={`truncate text-xs ${inactive ? "text-muted" : "text-blue"}`}>
+                  {positionLabel(m)}
+                </p>
                 <p className="truncate text-xs text-muted">
                   {o.major ?? m.cohort ?? "Brother"} · &rsquo;{m.classYear.slice(2)}
                 </p>
               </div>
             </div>
           );
-        })}
-        {results.length === 0 && (
-          <p className="col-span-full py-12 text-center text-sm text-muted">
-            No members match your search.
-          </p>
-        )}
-      </div>
+        };
+        return (
+          <>
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {current.map(renderCard)}
+              {results.length === 0 && (
+                <p className="col-span-full py-12 text-center text-sm text-muted">
+                  No members match your search.
+                </p>
+              )}
+            </div>
+            {inactives.length > 0 && (
+              <section className="mt-12">
+                <div className="mb-4 flex items-center gap-3">
+                  <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+                    Inactive Brothers
+                  </h2>
+                  <span className="h-px flex-1 bg-line" />
+                  <span className="text-xs text-muted">{inactives.length}</span>
+                </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {inactives.map(renderCard)}
+                </div>
+              </section>
+            )}
+          </>
+        );
+      })()}
 
       {/* Profile modal */}
       <AnimatePresence>
@@ -305,7 +329,7 @@ function Directory() {
                     {selected.name}
                   </h2>
                   <p className="text-sm font-medium text-blue">
-                    {selected.position}
+                    {positionLabel(selected)}
                   </p>
 
                   <div className="mt-4 w-full space-y-2 rounded-xl bg-slate-50 p-4 text-left text-sm">
@@ -504,4 +528,12 @@ function LinkedInPhoto({
       </span>
     </a>
   );
+}
+
+/** Inactive brothers read as "Inactive Brother" instead of "Active Brother". */
+function positionLabel(m: Member): string {
+  if (m.status === "inactive" && /^active (brother|member)$/i.test(m.position)) {
+    return "Inactive Brother";
+  }
+  return m.position;
 }
