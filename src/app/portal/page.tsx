@@ -23,8 +23,11 @@ const AUTH_ERROR_KEY = "akpsi.ot.auth-error";
 
 function friendlyAuthError(message: string) {
   const decoded = decodeURIComponent(message.replace(/\+/g, " "));
-  if (decoded.toLowerCase().includes("chapter roster")) {
-    return "This email isn't on the chapter roster yet. A president, tech chair, or admin needs to add you before you can sign in.";
+  const lower = decoded.toLowerCase();
+  // The roster check runs as a database trigger on first sign-in; Supabase
+  // reports any trigger failure as "Database error saving new user".
+  if (lower.includes("chapter roster") || lower.includes("database error saving new user")) {
+    return "This email isn't on the chapter roster yet. Ask a president, tech chair, or admin to add the exact email you're signing in with, then try again.";
   }
   return decoded;
 }
@@ -186,7 +189,7 @@ function RealSignIn() {
       const res = await requestMagicLink(email);
       if (res.sent) setSentTo(email.trim().toLowerCase());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't send the link.");
+      setError(e instanceof Error ? friendlyAuthError(e.message) : "Couldn't send the link.");
     } finally {
       setBusy(null);
     }
