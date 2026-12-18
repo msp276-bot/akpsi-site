@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Upload, X, Clock, CheckCircle2, XCircle } from "lucide-react";
 import PortalShell from "@/components/portal/PortalShell";
 import Achievements from "@/components/portal/Achievements";
+import ProofPhoto from "@/components/portal/ProofPhoto";
 import { useAuth } from "@/context/AuthContext";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -312,9 +313,8 @@ function PointsBody() {
                     <p className="mt-0.5 line-clamp-2 text-sm text-muted">{s.eventDescription}</p>
                   )}
                 </div>
-                {s.proof && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.proof} alt="Proof" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                {(s.proof || s.proofPath) && (
+                  <ProofPhoto submission={s} className="h-12 w-12" />
                 )}
                 <span className="shrink-0 text-sm font-semibold text-navy">
                   {s.type === "points"

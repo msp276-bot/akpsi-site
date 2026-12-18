@@ -1,4 +1,5 @@
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import { shrinkImage } from "@/lib/image";
 
 /**
  * Member self-edit profiles. A member proposes changes to their own major /
@@ -187,11 +188,12 @@ export async function submitProfileEdit(
 
   let photoPath = input.currentPhotoPath;
   if (input.photoFile) {
-    const ext = input.photoFile.name.split(".").pop() || "jpg";
+    const photo = await shrinkImage(input.photoFile, 800);
+    const ext = photo.name.split(".").pop() || "jpg";
     photoPath = `${me}/${Date.now()}.${ext}`;
     const { error: upErr } = await supabase.storage
       .from(AVATAR_BUCKET)
-      .upload(photoPath, input.photoFile, { upsert: true });
+      .upload(photoPath, photo, { upsert: true, cacheControl: "31536000" });
     if (upErr) throw upErr;
   }
 

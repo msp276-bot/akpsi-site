@@ -1,5 +1,6 @@
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { listMembers } from "@/lib/roles";
+import { shrinkImage } from "@/lib/image";
 
 /**
  * Points & service-hours submissions.
@@ -31,7 +32,7 @@ export interface Submission {
   eventDescription: string;
   hours: number | null;
   points: number;
-  /** Displayable proof image (mock: data URL; Supabase: signed URL). */
+  /** Mock mode only: proof as a data URL. In Supabase mode use getProofUrl(). */
   proof: string | null;
   proofPath: string | null;
   status: SubmissionStatus;
@@ -125,15 +126,33 @@ type Row = {
 // Select list including the joined event title.
 const SELECT = "*, point_events(title)";
 
-async function mapRow(row: Row): Promise<Submission> {
-  let proof: string | null = null;
-  if (row.proof_path) {
-    const supabase = getSupabase();
-    const { data } = (await supabase?.storage
-      .from(PROOF_BUCKET)
-      .createSignedUrl(row.proof_path, 60 * 60)) ?? { data: null };
-    proof = data?.signedUrl ?? null;
-  }
+// Signed URLs are unique per request, so a fresh one makes the browser download
+// the photo again. Reuse each until shortly before it expires.
+const PROOF_URL_TTL_S = 60 * 60;
+const proofUrls = new Map<string, { url: string; expires: number }>();
+
+/** Displayable URL for one proof photo. Call on demand, never for a whole list. */
+export async function getProofUrl(
+  s: Pick<Submission, "proof" | "proofPath">
+): Promise<string | null> {
+  if (s.proof) return s.proof;
+  if (!s.proofPath) return null;
+  const hit = proofUrls.get(s.proofPath);
+  if (hit && hit.expires > Date.now()) return hit.url;
+  const supabase = getSupabase();
+  if (!supabase) return null;
+  const { data, error } = await supabase.storage
+    .from(PROOF_BUCKET)
+    .createSignedUrl(s.proofPath, PROOF_URL_TTL_S);
+  if (error || !data) return null;
+  proofUrls.set(s.proofPath, {
+    url: data.signedUrl,
+    expires: Date.now() + (PROOF_URL_TTL_S - 300) * 1000,
+  });
+  return data.signedUrl;
+}
+
+function mapRow(row: Row): Submission {
   return {
     id: row.id,
     submitterEmail: row.submitter_email,
@@ -144,7 +163,7 @@ async function mapRow(row: Row): Promise<Submission> {
     eventDescription: row.event_description,
     hours: row.hours,
     points: Number(row.points),
-    proof,
+    proof: null, // loaded on demand, see getProofUrl
     proofPath: row.proof_path,
     status: row.status,
     reviewedBy: row.reviewed_by,
@@ -189,11 +208,12 @@ export async function createSubmission(input: NewSubmission): Promise<Submission
 
   let proofPath: string | null = null;
   if (input.proofFile) {
-    const ext = input.proofFile.name.split(".").pop() || "jpg";
+    const photo = await shrinkImage(input.proofFile, 1600);
+    const ext = photo.name.split(".").pop() || "jpg";
     proofPath = `${email}/${newId()}.${ext}`;
     const { error: upErr } = await supabase.storage
       .from(PROOF_BUCKET)
-      .upload(proofPath, input.proofFile, { upsert: false });
+      .upload(proofPath, photo, { upsert: false, cacheControl: "31536000" });
     if (upErr) throw upErr;
   }
 
@@ -230,7 +250,7 @@ export async function listMySubmissions(email: string): Promise<Submission[]> {
     .eq("submitter_email", address)
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return Promise.all((data ?? []).map((r) => mapRow(r as Row)));
+  return (data ?? []).map((r) => mapRow(r as Row));
 }
 
 /** Reviewer view: every submission. RLS restricts this to managers/VP-Ops. */
@@ -245,7 +265,7 @@ export async function listAllSubmissions(): Promise<Submission[]> {
     .select(SELECT)
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return Promise.all((data ?? []).map((r) => mapRow(r as Row)));
+  return (data ?? []).map((r) => mapRow(r as Row));
 }
 
 export async function reviewSubmission(

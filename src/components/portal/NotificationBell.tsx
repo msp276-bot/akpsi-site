@@ -23,7 +23,7 @@ import {
 } from "@/lib/push";
 
 /** Re-check for new announcements/events on this cadence ("timed pings"). */
-const POLL_MS = 3 * 60_000;
+const POLL_MS = 15 * 60_000;
 
 type Perm = NotificationPermission | "unsupported";
 

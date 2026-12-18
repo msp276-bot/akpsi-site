@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ClipboardCheck, Check, X, RotateCcw } from "lucide-react";
 import PortalShell from "@/components/portal/PortalShell";
 import AwardPoints from "@/components/portal/AwardPoints";
+import ProofPhoto from "@/components/portal/ProofPhoto";
 import { useAuth } from "@/context/AuthContext";
 import { hasPermission } from "@/lib/access";
 import { isSupabaseConfigured } from "@/lib/supabase";
@@ -138,9 +139,8 @@ function ReviewBody() {
             const busy = busyId === s.id;
             return (
               <li key={s.id} className="flex flex-wrap items-start gap-4 rounded-2xl border border-line bg-white p-4">
-                {s.proof ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.proof} alt="Proof" className="h-20 w-20 shrink-0 rounded-lg object-cover" />
+                {s.proof || s.proofPath ? (
+                  <ProofPhoto submission={s} className="h-20 w-20" />
                 ) : (
                   <div className="grid h-20 w-20 shrink-0 place-items-center rounded-lg bg-slate-100 text-xs text-muted">
                     No photo
