@@ -117,7 +117,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await supabaseRef.current?.auth.signOut();
           setUser(null);
         } else {
-          setUser({ email: member.email, name: member.fullName || deriveName(member.email), role: member.role });
+          const next: ChapterUser = {
+            email: member.email,
+            name: member.fullName || deriveName(member.email),
+            role: member.role,
+          };
+          // Supabase re-fires auth events on tab focus and hourly token
+          // refresh. Keep the same object when nothing changed, or every page
+          // that depends on `user` re-fetches all of its data each time.
+          setUser((prev) =>
+            prev &&
+            prev.email === next.email &&
+            prev.name === next.name &&
+            prev.role === next.role
+              ? prev
+              : next
+          );
         }
       } catch {
         if (!cancelled) setUser(null);
